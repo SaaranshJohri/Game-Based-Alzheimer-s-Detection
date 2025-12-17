@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Game-based Alzheimer's Test</title>
+  <style>
+    :root{
+      --accent:#1e90ff;
+      --bg:#0f1724;
+      --card:#0b1b2b;
+      --text:#e6eef8;
+      --muted:#9fb1c8;
+      --glass: rgba(255,255,255,0.03);
+      font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    }
+    html,body{height:100%; margin:0; background:linear-gradient(180deg,#071028 0%, #071b2b 100%); color:var(--text);}
+    .wrap{max-width:980px;margin:28px auto;padding:20px;border-radius:12px;background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01)); box-shadow:0 6px 30px rgba(0,0,0,0.6);}
+    h1{margin:0 0 12px;font-size:20px;color:var(--accent)}
+    p.lead{margin:0 0 18px;color:var(--muted);font-size:14px}
+    .row{display:flex;gap:18px;flex-wrap:wrap}
+    .col{flex:1 1 320px; min-width:280px}
+    label{display:block;margin-bottom:6px;font-weight:600;font-size:13px;color:var(--muted)}
+    input, select, button, textarea{width:100%;padding:10px;border-radius:8px;border:1px solid rgba(255,255,255,0.03);background:var(--card);color:var(--text);box-sizing:border-box}
+    .card{padding:14px;border-radius:10px;background:var(--glass);border:1px solid rgba(255,255,255,0.03);margin-bottom:12px}
+    .small{font-size:13px;color:var(--muted)}
+    .controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+    button.primary{background:var(--accent);color:white;border:none;cursor:pointer}
+    button.ghost{background:transparent;border:1px solid rgba(255,255,255,0.04);color:var(--text);cursor:pointer}
+    .center{text-align:center}
+    .memory-board{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+    .card-tile{aspect-ratio:1/1;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:22px;background:#0b2a3b;cursor:pointer;user-select:none}
+    .card-tile.flipped{background:linear-gradient(180deg,#2b5d88,#1d3e5d);}
+    .simon-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+    .simon-btn{aspect-ratio:1/1;border-radius:12px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:20px;cursor:pointer;background:#082233}
+    .trail-board{display:flex;flex-wrap:wrap;gap:8px}
+    .trail-dot{width:64px;height:64px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#041a2a;cursor:pointer;font-weight:700}
+    .trail-dot.disabled{opacity:0.5;cursor:not-allowed}
+    .stroop-row{display:flex;gap:8px;align-items:center}
+    .stroop-word{font-size:22px;padding:8px 12px;border-radius:8px;background:#041b26;min-width:160px;text-align:center}
+    footer{margin-top:18px;color:var(--muted);font-size:13px;text-align:center}
+    pre.small{white-space:pre-wrap;font-size:13px;color:var(--muted)}
+    .result-json{max-height:240px;overflow:auto;padding:8px;background:#041020;border-radius:8px;border:1px solid rgba(255,255,255,0.02)}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Game-based Cognitive Screening — Demo</h1>
+    <p class="lead">Fill participant details, play short games, then export results. <strong>Not diagnostic.</strong></p>
+
+    <!-- Form -->
+    <div class="card">
+      <form id="participantForm">
+        <div class="row">
+          <div class="col"><label>Name</label><input type="text" id="name" required></div>
+          <div class="col"><label>Age</label><input type="number" id="age" min="18" required></div>
+        </div>
+        <div class="row">
+          <div class="col"><label>Gender</label><select id="gender"><option>Male</option><option>Female</option><option>Other</option></select></div>
+          <div class="col"><label>Education</label><select id="education"><option>High School</option><option>Undergraduate</option><option>Postgraduate</option></select></div>
+        </div>
+        <div class="row">
+          <div class="col"><textarea id="notes" rows="2" placeholder="Notes (optional)"></textarea></div>
+          <div class="col" style="display:flex;align-items:flex-end"><button type="button" id="startAll" class="primary">Start All Tasks</button></div>
+        </div>
+      </form>
+    </div>
+
+    <!-- Memory -->
+    <div class="card">
+      <h3>1) Memory Match</h3>
+      <div id="memoryBoard" class="memory-board"></div>
+      <div class="controls">
+        <button id="memRestart" class="ghost">Restart</button><div class="small" id="memStats">Status: not started</div>
+      </div>
+    </div>
+
+    <!-- Simon -->
+    <div class="card">
+      <h3>2) Sequence Recall (Simon)</h3>
+      <div id="simonBoard" class="simon-grid"></div>
+      <div class="controls">
+        <button id="simonStart" class="primary">Start Sequence</button><div class="small" id="simonStats">Status: not started</div>
+      </div>
+    </div>
+
+    <!-- Trail -->
+    <div class="card">
+      <h3>3) Trail Making</h3>
+      <div id="trailBoard" class="trail-board"></div>
+      <div class="controls">
+        <button id="trailRestart" class="ghost">Restart Trail</button><div class="small" id="trailStats">Status: not started</div>
+      </div>
+    </div>
+
+    <!-- Stroop -->
+    <div class="card">
+      <h3>4) Stroop Test</h3>
+      <div class="stroop-row">
+        <div id="stroopWord" class="stroop-word">--</div>
+        <div style="display:flex;gap:8px">
+          <button class="ghost" data-color="red">Red</button>
+          <button class="ghost" data-color="green">Green</button>
+          <button class="ghost" data-color="blue">Blue</button>
+          <button class="ghost" data-color="orange">Orange</button>
+        </div>
+      </div>
+      <div class="controls">
+        <button id="stroopStart" class="primary">Start Stroop</button><div class="small" id="stroopStats">Status: not started</div>
+      </div>
+    </div>
+
+    <!-- Results -->
+    <div class="card center">
+      <h3>Results & Export</h3>
+      <button id="calcScore" class="primary">Calculate Score</button>
+      <button id="exportBtn" class="ghost">Download + Analyze (RL)</button>
+      <pre id="resultsView" class="result-json small">No results yet.</pre>
+      <div class="controls center" id="feedbackSection" style="display:none; flex-direction:column; gap:8px;">
+        <label for="feedback">Was the analysis helpful?</label>
+        <div style="display:flex; gap:8px; justify-content:center;">
+          <button class="ghost" id="feedbackGood">👍 Yes</button>
+          <button class="ghost" id="feedbackBad">👎 No</button>
+        </div>
+        <textarea id="feedbackText" rows="2" placeholder="Optional comment..."></textarea>
+        <button class="primary" id="submitFeedback">Submit Feedback</button>
+      </div>
+    </div>
+    <footer>Local-only demo — now RL-ready 🚀</footer>
+  </div>
+
+<script>
+/* ========== GLOBALS ========== */
+const results = { participant:null, memory:null, simon:null, trail:null, stroop:null };
+const rewards = { memory:0, simon:0, trail:0, stroop:0 }; // RL reward tracker
+function timestamp(){ return new Date().toISOString(); }
+function setStatus(id,text){ document.getElementById(id).textContent=text; }
+
+/* ---------- Participant ---------- */
+document.getElementById('startAll').onclick=()=>{
+  const name=document.getElementById('name').value.trim(),age=document.getElementById('age').value;
+  if(!name||!age){alert('Please enter name & age');return;}
+  results.participant={name,age};
+  startMemory();
+};
+
+/* ---------- Memory ---------- */
+const memEl=document.getElementById('memoryBoard');
+let mem={cards:[],matched:[],first:null,second:null,lock:false,start:null,errors:0,matches:0};
+function startMemory(){
+  const pool=['🍎','🚗','⭐','🐶','🎵','🌿','🔑','⚽'];
+  mem.cards=[...pool,...pool].sort(()=>Math.random()-0.5);
+  mem.matched=Array(16).fill(false);mem.first=null;mem.second=null;mem.errors=0;mem.matches=0;mem.start=Date.now();
+  memEl.innerHTML='';
+  mem.cards.forEach((c,i)=>{
+    const d=document.createElement('div');
+    d.className='card-tile';d.dataset.i=i;
+    d.onclick=()=>flipMem(i,d);memEl.appendChild(d);
+  });
+  setStatus('memStats','Started');
+}
+function flipMem(i,d){
+  if(mem.lock||mem.matched[i])return;
+  d.textContent=mem.cards[i];d.classList.add('flipped');
+  if(mem.first===null){mem.first=i;return;}
+  mem.second=i;mem.lock=true;
+  if(mem.cards[mem.first]===mem.cards[mem.second]){
+    mem.matched[mem.first]=mem.matched[mem.second]=true;mem.matches++;
+    mem.first=mem.second=null;mem.lock=false;
+    if(mem.matches===8){
+      const t=(Date.now()-mem.start)/1000;
+      results.memory={errors:mem.errors,time:t};
+      rewards.memory = Math.max(0, 100 - mem.errors*5 - t); // RL reward
+      setStatus('memStats','Done');
+      startSimon();
+    }
+  }else{
+    mem.errors++;
+    setTimeout(()=>{
+      document.querySelector(`[data-i="${mem.first}"]`).textContent='';
+      document.querySelector(`[data-i="${mem.second}"]`).textContent='';
+      mem.first=mem.second=null;mem.lock=false;
+    },600);
+  }
+}
+document.getElementById('memRestart').onclick=startMemory;
+
+/* ---------- Simon ---------- */
+const simEl=document.getElementById('simonBoard');
+let sim={seq:[],user:[],round:0};
+function renderSimon(){
+  simEl.innerHTML='';
+  ['A','B','C','D'].forEach((c,i)=>{
+    const b=document.createElement('div');b.className='simon-btn';b.textContent=c;b.dataset.i=i;
+    b.onclick=()=>onSimon(i,b);simEl.appendChild(b);
+  });
+}
+function flash(i){const b=simEl.querySelector(`[data-i="${i}"]`);b.style.filter='brightness(2)';setTimeout(()=>b.style.filter='',400);}
+function playSeq(){
+  let i=0;setStatus('simonStats','Watch...');
+  const it=setInterval(()=>{flash(sim.seq[i]);i++;if(i>=sim.seq.length){clearInterval(it);sim.user=[];setStatus('simonStats','Repeat');}},700);
+}
+function startSimon(){renderSimon();sim.seq=[];for(let i=0;i<3;i++)sim.seq.push(Math.floor(Math.random()*4));playSeq();}
+function onSimon(i,b){
+  sim.user.push(i);
+  const idx=sim.user.length-1;
+  if(sim.user[idx]!==sim.seq[idx]){
+    results.simon={score:sim.seq.length-1};
+    rewards.simon = Math.max(0, sim.seq.length*10 - (sim.seq.length-1)*2);
+    setStatus('simonStats','Failed');
+    startTrail();
+  }
+  else if(sim.user.length===sim.seq.length){
+    sim.seq.push(Math.floor(Math.random()*4));playSeq();
+  }
+}
+document.getElementById('simonStart').onclick=startSimon;
+
+/* ---------- Trail ---------- */
+const trailEl=document.getElementById('trailBoard');
+let trail={order:[],current:1,start:null};
+function startTrail(){
+  trail.order=[...Array(10).keys()].map(i=>i+1).sort(()=>Math.random()-0.5);
+  trail.current=1;trailEl.innerHTML='';
+  trail.order.forEach(n=>{
+    const b=document.createElement('div');b.className='trail-dot';b.textContent=n;
+    b.onclick=()=>trailClick(n,b);trailEl.appendChild(b);
+  });
+  trail.start=Date.now();setStatus('trailStats','Started');
+}
+function trailClick(n,b){
+  if(n!==trail.current)return;
+  b.classList.add('disabled');trail.current++;
+  if(trail.current>10){
+    const t=(Date.now()-trail.start)/1000;
+    results.trail={time:t};
+    rewards.trail = Math.max(0, 100 - t*5);
+    setStatus('trailStats','Done');
+    startStroop();
+  }
+}
+document.getElementById('trailRestart').onclick=startTrail;
+
+/* ---------- Stroop ---------- */
+const colors=['red','green','blue','orange'],words=['RED','GREEN','BLUE','ORANGE'];
+let stroop={trial:0,correct:0,start:null,currentColor:null};
+const wordEl=document.getElementById('stroopWord');
+function nextStroop(){
+  const c=colors[Math.floor(Math.random()*4)],w=words[Math.floor(Math.random()*4)];
+  wordEl.textContent=w;wordEl.style.color=c;stroop.currentColor=c;
+}
+function startStroop(){
+  stroop.trial=0;stroop.correct=0;stroop.start=Date.now();
+  nextStroop();setStatus('stroopStats','Started');
+}
+document.querySelectorAll('[data-color]').forEach(btn=>{
+  btn.onclick=()=>{
+    if(!stroop.start)return;
+    if(btn.dataset.color===stroop.currentColor)stroop.correct++;
+    stroop.trial++;
+    if(stroop.trial>=5){
+      const t=(Date.now()-stroop.start)/1000;
+      results.stroop={correct:stroop.correct,time:t};
+      rewards.stroop = stroop.correct*20 - t*2;
+      setStatus('stroopStats','Done');
+      document.getElementById('resultsView').textContent=JSON.stringify({results,rewards},null,2);
+    }else nextStroop();
+  };
+});
+document.getElementById('stroopStart').onclick=startStroop;
+
+/* ---------- Results + RL Export ---------- */
+document.getElementById('calcScore').onclick=()=>{
+  document.getElementById('resultsView').textContent=JSON.stringify({results,rewards},null,2);
+};
+
+// --- Send to backend for CSV + RL training ---
+document.getElementById('exportBtn').onclick = () => {
+  fetch('rl_agent.php', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({results,rewards})
+  })
+  .then(res => res.json())
+  .then(data => {
+    document.getElementById('resultsView').textContent = JSON.stringify(data,null,2);
+    document.getElementById('feedbackSection').style.display = 'flex';
+
+    // 🧠 Gemini-based cognitive performance analysis (after RL)
+    fetch('analyze_results.php', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ results, rewards })
+    })
+    .then(res => res.json())
+    .then(analysis => {
+      const currentText = document.getElementById('resultsView').textContent;
+      document.getElementById('resultsView').textContent = 
+        currentText + "\n\nGemini Cognitive Analysis:\n" + JSON.stringify(analysis, null, 2);
+    })
+    .catch(err => console.error('Gemini analysis error:', err));
+  })
+  .catch(err => alert('Error: '+err));
+};
+
+/* ---------- Feedback ---------- */
+document.getElementById('feedbackGood').onclick = () => window.lastFeedbackChoice = 'positive';
+document.getElementById('feedbackBad').onclick = () => window.lastFeedbackChoice = 'negative';
+document.getElementById('submitFeedback').onclick = () => {
+  const helpful = window.lastFeedbackChoice;
+  const comment = document.getElementById('feedbackText').value.trim();
+  if (!helpful) { alert('Please choose 👍 or 👎'); return; }
+
+  fetch('save_feedback.php', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({participant:results.participant,feedback:helpful,comment,results,rewards})
+  })
+  .then(res => res.text())
+  .then(msg => alert('Feedback saved: ' + msg))
+  .catch(err => alert('Error saving feedback: ' + err));
+};
+</script>
+</body>
+</html>

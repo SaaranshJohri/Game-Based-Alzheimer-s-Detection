@@ -1,0 +1,35 @@
+{
+  "candidates": [
+    {
+      "content": {
+        "parts": [
+          {
+            "text": "Okay, Aditya's test results are in.\n\n*   **Memory:** Looks like Aditya made 9 errors and took 37.36 seconds. This is higher than expected for a 45-year-old.\n*   **Trail Making:** Aditya completed the trail test in 11.78 seconds, a fast time.\n*   **Stroop Test:** Aditya correctly identified 4 items in 8.57 seconds. This is lower than expected.\n\nBecause there were more memory errors and slower Stroop test performance, it's worth chatting with a doctor to check things out further. It could be nothing, but it's always best to be sure!\n"
+          }
+        ],
+        "role": "model"
+      },
+      "finishReason": "STOP",
+      "avgLogprobs": -0.42921011036839979
+    }
+  ],
+  "usageMetadata": {
+    "promptTokenCount": 172,
+    "candidatesTokenCount": 145,
+    "totalTokenCount": 317,
+    "promptTokensDetails": [
+      {
+        "modality": "TEXT",
+        "tokenCount": 172
+      }
+    ],
+    "candidatesTokensDetails": [
+      {
+        "modality": "TEXT",
+        "tokenCount": 145
+      }
+    ]
+  },
+  "modelVersion": "gemini-2.0-flash",
+  "responseId": "P3kLaejyHb_1g8UP9MK40QY"
+}
